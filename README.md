@@ -48,7 +48,38 @@ $env:POS_HOST="0.0.0.0"
 python app.py
 ```
 
-Do not expose this demo directly to the public internet.
+### Use from Android on the same Wi-Fi
+
+1. Connect the computer running the backend and the Android phone to the same trusted Wi-Fi network.
+2. In PowerShell, start the server so it listens on the local network:
+
+   ```powershell
+   $env:POS_HOST="0.0.0.0"
+   $env:PORT="8080"
+   python app.py
+   ```
+
+3. On the computer, run `ipconfig` and note the active Wi-Fi adapter's IPv4 address (for example, `192.168.1.25`).
+4. On Android Chrome, open `http://192.168.1.25:8080`, replacing the example address with the computer's IPv4 address.
+
+The browser frontend and JSON API are served from the same origin, so no separate Android installation or CORS setup is needed. The layout supports phone-sized screens and uses touch-friendly controls. If Windows Firewall prompts you, allow Python on **Private networks only**. If the page does not load, check that both devices are on the same network and that the Wi-Fi does not isolate devices.
+
+`POS_HOST=0.0.0.0` makes the development server reachable on the local network. Use it only on a trusted network; do not expose this demo directly to the public internet.
+
+## Android APK
+
+The `android/` project is a small native WebView wrapper around the existing POS web frontend. The Python backend remains on the computer; the Android app asks for the computer's server URL on first launch and remembers it. Use a URL such as `http://192.168.1.25:8080`, with the actual computer IPv4 address.
+
+To build a debug APK, install JDK 17 or newer and Android SDK Platform 35, then run from the project directory:
+
+```powershell
+cd android
+.\gradlew.bat assembleDebug
+```
+
+The APK is written to `android\app\build\outputs\apk\debug\app-debug.apk`. Copy it to the Android device and install it. The app needs network access and permits HTTP for a private-LAN backend; use it only on a trusted Wi-Fi network. This wrapper does not embed or run the Python backend on the phone.
+
+The debug APK is signed with a development key and is intended for local installation/testing. Rebuild and reinstall it after changing the app. A distributable release requires a separately managed signing key.
 
 ## Order workflow
 
@@ -81,6 +112,7 @@ The browser polls `/api/orders` every five seconds. Optional sound alerts can be
 ```text
 restaurant-pos/
 ├── app.py                # HTTP server, SQLite schema, APIs, and order lifecycle
+├── android/              # Native Android WebView wrapper and Gradle build
 ├── static/
 │   ├── index.html        # Staff, kitchen, and guest interface
 │   ├── style.css         # Responsive tablet and phone interface
