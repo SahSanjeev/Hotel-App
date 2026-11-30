@@ -11,15 +11,18 @@ A tablet-first restaurant order-taking and kitchen-display demo built in Python 
 
 ## Quick start
 
-Requires Python 3.10 or newer.
+Requires Python 3.10 or newer and OpenSSL (Git for Windows includes OpenSSL).
 
-From the project directory:
+From the project directory, find the computer's Wi-Fi IPv4 address with `ipconfig`, create a local CA and server certificate for that address, then start the HTTPS server:
 
 ```powershell
+$env:POS_HOST="0.0.0.0"
+$env:PORT="8443"
+python tools\generate_local_cert.py --ip 192.168.1.25
 python app.py
 ```
 
-Open <http://127.0.0.1:8080>.
+Replace `192.168.1.25` with the computer's actual Wi-Fi IPv4 address. Open `https://192.168.1.25:8443` from a device that trusts the local CA.
 
 The server creates `restaurant_pos.sqlite3` automatically on first launch.
 
@@ -29,46 +32,52 @@ Environment variables:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `PORT` | `8080` | HTTP port |
+| `PORT` | `8443` | HTTPS port |
 | `POS_HOST` | `127.0.0.1` | Network interface |
 | `POS_DB` | `restaurant_pos.sqlite3` | SQLite database path |
+| `POS_TLS_CERT` | `certs/server-cert.pem` | HTTPS server certificate |
+| `POS_TLS_KEY` | `certs/server-key.pem` | HTTPS private key |
 
 Example:
 
 ```powershell
-$env:PORT="8090"
+$env:PORT="8443"
 $env:POS_DB="C:\temp\restaurant-pos.sqlite3"
+$env:POS_TLS_CERT="certs\server-cert.pem"
+$env:POS_TLS_KEY="certs\server-key.pem"
 python app.py
 ```
 
-To allow access from another device on a trusted local network:
+### Trust the local certificate
 
-```powershell
-$env:POS_HOST="0.0.0.0"
-python app.py
-```
+The local CA is private to this development setup; Android will not trust it until you install it. After generating the certificate files:
+
+1. Copy `certs\ca-cert.pem` to the Android device using USB or another trusted transfer method.
+2. On Android, open **Settings → Security & privacy → More security settings → Encryption & credentials → Install a certificate → CA certificate**. Menu names vary by Android version.
+3. Select `ca-cert.pem` and confirm the system prompts. Install only certificates you generated and trust.
+4. The Android app's network security configuration trusts user-installed CAs while rejecting unencrypted HTTP.
+
+The generated `certs\ca-key.pem` is the private CA key. Keep it private and never commit or share it. The entire `certs\` directory is ignored by Git.
 
 ### Use from Android on the same Wi-Fi
 
 1. Connect the computer running the backend and the Android phone to the same trusted Wi-Fi network.
-2. In PowerShell, start the server so it listens on the local network:
+2. Generate certificates using the computer's active Wi-Fi IPv4 address, then start the server bound to the local network:
 
-   ```powershell
-   $env:POS_HOST="0.0.0.0"
-   $env:PORT="8080"
-   python app.py
-   ```
+```powershell
+$env:POS_HOST="0.0.0.0"
+$env:PORT="8443"
+python tools\generate_local_cert.py --ip 192.168.1.25
+python app.py
+```
 
-3. On the computer, run `ipconfig` and note the active Wi-Fi adapter's IPv4 address (for example, `192.168.1.25`).
-4. On Android Chrome, open `http://192.168.1.25:8080`, replacing the example address with the computer's IPv4 address.
+Replace the example IP with the computer's address. Install the CA on Android as described above, then enter `https://192.168.1.25:8443` in the POS app. The frontend and API are served from the same HTTPS origin. If Windows Firewall prompts you, allow Python on **Private networks only**. If the page does not load, check that both devices are on the same network and that Wi-Fi does not isolate devices.
 
-The browser frontend and JSON API are served from the same origin, so no separate Android installation or CORS setup is needed. The layout supports phone-sized screens and uses touch-friendly controls. If Windows Firewall prompts you, allow Python on **Private networks only**. If the page does not load, check that both devices are on the same network and that the Wi-Fi does not isolate devices.
-
-`POS_HOST=0.0.0.0` makes the development server reachable on the local network. Use it only on a trusted network; do not expose this demo directly to the public internet.
+`POS_HOST=0.0.0.0` makes the development server reachable on the local network. Use it only on a trusted network; do not expose this demo directly to the public internet. If your LAN IP changes, generate certificates into a new ignored folder with `python tools\generate_local_cert.py --ip <new-IPv4> --output-dir certs-next`, then point `POS_TLS_CERT` and `POS_TLS_KEY` at the new files and install its CA certificate on Android.
 
 ## Android APK
 
-The `android/` project is a small native WebView wrapper around the existing POS web frontend. The Python backend remains on the computer; the Android app asks for the computer's server URL on first launch and remembers it. Use a URL such as `http://192.168.1.25:8080`, with the actual computer IPv4 address.
+The `android/` project is a small native WebView wrapper around the existing POS web frontend. The Python backend remains on the computer; the Android app asks for the computer's **HTTPS** URL on first launch and remembers it. Use a URL such as `https://192.168.1.25:8443`, with the actual computer IPv4 address. Install the generated CA certificate on Android before connecting.
 
 To build a debug APK, install JDK 17 or newer and Android SDK Platform 35, then run from the project directory:
 
@@ -77,7 +86,7 @@ cd android
 .\gradlew.bat assembleDebug
 ```
 
-The APK is written to `android\app\build\outputs\apk\debug\app-debug.apk`. Copy it to the Android device and install it. The app needs network access and permits HTTP for a private-LAN backend; use it only on a trusted Wi-Fi network. This wrapper does not embed or run the Python backend on the phone.
+The APK is written to `android\app\build\outputs\apk\debug\app-debug.apk`. Copy it to the Android device and install it. The app requires HTTPS and does not permit cleartext HTTP. This wrapper does not embed or run the Python backend on the phone.
 
 The debug APK is signed with a development key and is intended for local installation/testing. Rebuild and reinstall it after changing the app. A distributable release requires a separately managed signing key.
 

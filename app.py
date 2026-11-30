@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+import ssl
 import uuid
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -12,8 +13,10 @@ from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent
 DB_PATH = Path(os.environ.get("POS_DB", ROOT / "restaurant_pos.sqlite3")).expanduser()
-PORT = int(os.environ.get("PORT", "8080"))
+PORT = int(os.environ.get("PORT", "8443"))
 HOST = os.environ.get("POS_HOST", "127.0.0.1")
+TLS_CERT_FILE = Path(os.environ.get("POS_TLS_CERT", ROOT / "certs" / "server-cert.pem")).expanduser()
+TLS_KEY_FILE = Path(os.environ.get("POS_TLS_KEY", ROOT / "certs" / "server-key.pem")).expanduser()
 DB_LOCK = __import__("threading").RLock()
 
 MENU = [
@@ -391,6 +394,16 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    tls_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    try:
+        tls_context.load_cert_chain(certfile=TLS_CERT_FILE, keyfile=TLS_KEY_FILE)
+    except (OSError, ssl.SSLError) as exc:
+        raise SystemExit(
+            "Unable to load the HTTPS certificate/key. Run "
+            "`python tools/generate_local_cert.py --ip <computer-LAN-IPv4>` first."
+        ) from exc
     initialize()
-    print(f"Restaurant POS demo running at http://{HOST}:{PORT}")
-    ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
+    server = ThreadingHTTPServer((HOST, PORT), Handler)
+    server.socket = tls_context.wrap_socket(server.socket, server_side=True)
+    print(f"Restaurant POS demo running at https://{HOST}:{PORT}")
+    server.serve_forever()

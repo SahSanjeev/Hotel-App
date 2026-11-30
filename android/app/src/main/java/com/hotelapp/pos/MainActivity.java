@@ -119,7 +119,7 @@ public class MainActivity extends Activity {
         EditText input = new EditText(this);
         input.setSingleLine(true);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        input.setHint("http://192.168.1.25:8080");
+        input.setHint("https://192.168.1.25:8443");
         if (currentValue != null && !currentValue.isEmpty()) {
             input.setText(currentValue);
             input.setSelection(currentValue.length());
@@ -139,7 +139,7 @@ public class MainActivity extends Activity {
         dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
             String normalized = normalizeServerUrl(input.getText().toString());
             if (normalized == null) {
-                input.setError("Enter an address like http://192.168.1.25:8080");
+                input.setError("Enter an HTTPS address like https://192.168.1.25:8443");
                 return;
             }
             dialog.dismiss();
@@ -154,7 +154,7 @@ public class MainActivity extends Activity {
         Uri uri = Uri.parse(text);
         String scheme = uri.getScheme();
         String authority = uri.getEncodedAuthority();
-        if (!("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))
+        if (!"https".equalsIgnoreCase(scheme)
                 || uri.getHost() == null
                 || (authority != null && authority.contains("@"))
                 || (uri.getPort() != -1 && (uri.getPort() < 1 || uri.getPort() > 65535))

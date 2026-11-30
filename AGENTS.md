@@ -40,9 +40,10 @@ This is a dependency-free restaurant POS prototype. Keep changes focused on the 
 - Use the existing neutral, warm-green visual system.
 - Preserve tablet-first behavior and the compact mobile bottom navigation.
 - Keep the staff, kitchen, order dialogs, and guest flows usable in Android Chrome at narrow viewport widths.
-- For same-Wi-Fi access, preserve the configurable `POS_HOST` binding and document that the phone uses the computer's LAN IP and same-origin API.
+- For same-Wi-Fi access, preserve the configurable `POS_HOST` binding, HTTPS server certificate paths, and document that the phone uses the computer's LAN IP and same-origin API.
 - Keep the Android server address configurable and persisted locally; don't hardcode a developer's LAN IP into the APK.
-- Keep WebView navigation limited to the configured backend origin and explain that cleartext HTTP is intended only for trusted local networks.
+- Require HTTPS in the Android app and keep WebView navigation limited to the configured backend origin.
+- Never commit local CA private keys or server private keys; keep generated certificates in ignored `certs*` directories.
 - Test staff floor, kitchen, order dialogs, payment dialog, menu view, `/online`, and `/order/T1`.
 - Avoid adding global styles that break dialogs or guest views.
 - Preserve keyboard and basic dialog close behavior.
